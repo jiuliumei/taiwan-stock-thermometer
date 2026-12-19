@@ -164,6 +164,16 @@ summary{cursor:pointer;min-height:36px;display:flex;align-items:center;font-weig
 .cmp-table td,.cmp-table th{word-break:break-word}
 footer{color:var(--muted);font-size:.88rem;margin-top:22px;padding:0 4px}
 .disclaimer{background:var(--surface2);border-radius:12px;padding:16px;font-size:.92rem;color:var(--muted)}
+
+.live-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.live-num{font-size:2rem;font-weight:800;line-height:1.1}
+.up{color:#c0392b}.down{color:#0f8a5f}
+.board-form{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:12px 0}
+.board-form label{display:flex;flex-direction:column;gap:4px;font-weight:700}
+.board-form input{min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:inherit}
+.board-form button{min-height:44px;padding:9px 18px;border-radius:999px;border:0;background:var(--navy,#123);color:#fff;font-weight:700;cursor:pointer}
+.board-table{width:100%;border-collapse:collapse}
+.board-table td,.board-table th{padding:8px;border-bottom:1px solid var(--line);text-align:left}
 </style>
 </head>
 <body>
@@ -176,6 +186,8 @@ footer{color:var(--muted);font-size:.88rem;margin-top:22px;padding:0 4px}
     <span class="menu-title">台股溫度計・ETF 工具</span>
     <nav class="menu-links" aria-label="主要功能">
       <a href="#top">今日分數</a>
+      <a href="#live">即時數據</a>
+      <a href="#board">猜分排行榜</a>
       <a href="#indicators">十二項指標</a>
       <a href="#danger">危險訊號</a>
       <a href="#trend">近期走勢</a>
@@ -188,6 +200,8 @@ footer{color:var(--muted);font-size:.88rem;margin-top:22px;padding:0 4px}
       <nav class="menu-group" aria-label="溫度計功能">
         <h3>台股溫度計</h3>
         <a href="#top">今日分數<small>54 分・中性</small></a>
+        <a href="#live">即時數據<small>盤中大盤・估計分數</small></a>
+        <a href="#board">猜分排行榜<small>猜下一交易日正式分數</small></a>
         <a href="#why">分數怎麼來的</a>
         <a href="#indicators">十二項指標</a>
         <a href="#danger">危險訊號</a>
@@ -235,6 +249,33 @@ footer{color:var(--muted);font-size:.88rem;margin-top:22px;padding:0 4px}
     <span>定版時間 <b>12/19 08:35（台北）</b></span>
   </div>
 </header>
+
+
+<section id="live">
+  <h2>即時數據（盤中估計）</h2>
+  <p class="lead">盤中每 60 秒自動更新加權指數。估計分數只用大盤漲跌粗估（正式分數 54 ＋ 漲跌幅% × 5，上限 ±15 分），<b>不是正式分數</b>；正式分數仍以隔天早上修正定版為準。行情來源 Yahoo Finance（經公開 CORS 轉接），可能延遲；抓不到會直接顯示失敗，不會用舊數字假裝即時。</p>
+  <div class="live-grid">
+    <div class="card"><h3>加權指數</h3><div class="live-num" id="liveIndex">載入中…</div><p id="liveChange">—</p></div>
+    <div class="card"><h3>盤中估計分數</h3><div class="live-num" id="liveScore">—</div><p>正式分數 54 分（12/18 定版）</p></div>
+    <div class="card"><h3>資料時間</h3><p id="liveTime">—</p><p id="liveStatus">連線中…</p><button type="button" id="liveRefresh">立即更新</button></div>
+  </div>
+</section>
+
+<section id="board">
+  <h2>猜分挑戰・排行榜</h2>
+  <p class="lead">猜下一個交易日的正式分數（0–100）。只存暱稱與猜分，不存個資；資料放在公開的免註冊儲存服務，任何人看得到，暱稱不要填真名。結算以隔天早上修正定版的正式分數為準，排行榜依平均誤差小到大排。</p>
+  <form class="board-form" id="boardForm">
+    <label>暱稱<input id="boardNick" maxlength="12" required autocomplete="off" placeholder="例如：小韭菜"></label>
+    <label>猜分（0–100）<input id="boardGuess" type="number" min="0" max="100" step="1" required></label>
+    <button type="submit">送出猜分</button>
+    <span id="boardMsg" role="status"></span>
+  </form>
+  <p id="boardTarget"></p>
+  <h3>本輪猜分</h3>
+  <div id="boardCurrent">載入中…</div>
+  <h3>排行榜（已結算）</h3>
+  <div id="boardRank">載入中…</div>
+</section>
 
 <section id="why">
   <h2>今天為什麼是 54 分</h2>
@@ -798,6 +839,99 @@ function runGoal(){
 }
 bindCalc(["goalMonthly","goalPrice","goalDiv"],runGoal);
 
+</script>
+
+<script>
+(function(){
+  /* 即時數據：Yahoo Finance ^TWII，經 allorigins CORS 轉接；失敗誠實顯示 */
+  var FORMAL=54;
+  function fmt(n){return Number(n).toLocaleString('zh-TW',{minimumFractionDigits:2,maximumFractionDigits:2});}
+  function setLive(price,prev,ts){
+    var ch=price-prev,pct=prev?ch/prev*100:0;
+    var est=Math.max(0,Math.min(100,Math.round(FORMAL+Math.max(-15,Math.min(15,pct*5)))));
+    document.getElementById('liveIndex').textContent=fmt(price);
+    var c=document.getElementById('liveChange');
+    c.textContent=(ch>=0?'▲ ':'▼ ')+fmt(Math.abs(ch))+'（'+(pct>=0?'+':'')+pct.toFixed(2)+'%）';
+    c.className=ch>=0?'up':'down';
+    document.getElementById('liveScore').textContent=est+' 分（估計）';
+    var d=new Date(ts*1000);
+    document.getElementById('liveTime').textContent='行情時間 '+d.toLocaleString('zh-TW',{timeZone:'Asia/Taipei'})+'（台北）';
+    var delayMin=Math.round((Date.now()-ts*1000)/60000);
+    document.getElementById('liveStatus').textContent=delayMin>20?'非盤中或行情延遲約 '+delayMin+' 分鐘，顯示最後一筆。':'已更新，約延遲 '+Math.max(0,delayMin)+' 分鐘。';
+  }
+  function fail(){document.getElementById('liveStatus').textContent='即時行情抓取失敗，請稍後再試；正式分數仍為 54 分。';document.getElementById('liveIndex').textContent='—';}
+  function loadLive(){
+    var target='https://query1.finance.yahoo.com/v8/finance/chart/%5ETWII?interval=1m&range=1d';
+    fetch('https://api.allorigins.win/raw?url='+encodeURIComponent(target))
+    .then(function(r){if(!r.ok)throw 0;return r.json();})
+    .then(function(j){
+      var m=j.chart.result[0].meta;
+      var price=m.regularMarketPrice,prev=m.chartPreviousClose||m.previousClose;
+      if(!price||!prev)throw 0;
+      setLive(price,prev,m.regularMarketTime);
+    }).catch(fail);
+  }
+  document.getElementById('liveRefresh').addEventListener('click',loadLive);
+  loadLive();
+  setInterval(function(){
+    var now=new Date(new Date().toLocaleString('en-US',{timeZone:'Asia/Taipei'}));
+    var mins=now.getHours()*60+now.getMinutes();
+    if(now.getDay()>=1&&now.getDay()<=5&&mins>=540&&mins<=810)loadLive();
+  },60000);
+
+  /* 排行榜：MantleDB 公開命名空間，只存暱稱+猜分+目標日 */
+  var NS='jiuliumei-thermo-board-7f3a';
+  var OFFICIAL={'2026-12-14':20,'2026-12-15':19,'2026-12-16':41,'2026-12-17':48,'2026-12-18':54};
+  function nextTradingDay(){
+    var d=new Date(new Date().toLocaleString('en-US',{timeZone:'Asia/Taipei'}));
+    do{d.setDate(d.getDate()+1);}while(d.getDay()===0||d.getDay()===6);
+    return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  }
+  var TARGET=nextTradingDay();
+  document.getElementById('boardTarget').textContent='本輪目標日：'+TARGET+'（下一個交易日，假日以正式分數公布為準）';
+  function esc(t){var e=document.createElement('span');e.textContent=t;return e.innerHTML;}
+  function render(entries){
+    var rows=Object.keys(entries).map(function(k){return entries[k];})
+      .filter(function(e){return e&&typeof e.nick==='string'&&isFinite(e.score)&&e.score>=0&&e.score<=100;});
+    var cur=rows.filter(function(e){return e.target===TARGET;}).sort(function(a,b){return a.ts-b.ts;});
+    document.getElementById('boardCurrent').innerHTML=cur.length?
+      '<table class="board-table"><tr><th>#</th><th>暱稱</th><th>猜分</th></tr>'+
+      cur.map(function(e,i){return '<tr><td>'+(i+1)+'</td><td>'+esc(e.nick.slice(0,12))+'</td><td>'+Math.round(e.score)+'</td></tr>';}).join('')+'</table>'
+      :'還沒有人猜，你來第一個。';
+    var agg={};
+    rows.forEach(function(e){
+      if(OFFICIAL[e.target]==null)return;
+      var a=agg[e.nick]=agg[e.nick]||{nick:e.nick,n:0,err:0,best:999};
+      var err=Math.abs(e.score-OFFICIAL[e.target]);a.n++;a.err+=err;a.best=Math.min(a.best,err);
+    });
+    var rank=Object.keys(agg).map(function(k){return agg[k];}).sort(function(a,b){return a.err/a.n-b.err/b.n;});
+    document.getElementById('boardRank').innerHTML=rank.length?
+      '<table class="board-table"><tr><th>名次</th><th>暱稱</th><th>場次</th><th>平均誤差</th><th>最佳誤差</th></tr>'+
+      rank.map(function(a,i){return '<tr><td>'+(i+1)+'</td><td>'+esc(a.nick.slice(0,12))+'</td><td>'+a.n+'</td><td>'+(a.err/a.n).toFixed(1)+'</td><td>'+a.best+'</td></tr>';}).join('')+'</table>'
+      :'尚無已結算紀錄，本輪定版後開始排名。';
+  }
+  function loadBoard(){
+    fetch('https://mantledb.sh/v2/export/'+NS).then(function(r){return r.json();})
+    .then(function(j){render(j.entries||{});})
+    .catch(function(){document.getElementById('boardCurrent').textContent='排行榜載入失敗，請稍後再試。';document.getElementById('boardRank').textContent='—';});
+  }
+  document.getElementById('boardForm').addEventListener('submit',function(ev){
+    ev.preventDefault();
+    var nick=document.getElementById('boardNick').value.trim().slice(0,12);
+    var score=Number(document.getElementById('boardGuess').value);
+    var msg=document.getElementById('boardMsg');
+    if(!nick||!isFinite(score)||score<0||score>100){msg.textContent='暱稱和 0–100 猜分都要填。';return;}
+    try{if(localStorage.getItem('guess-'+TARGET)){msg.textContent='這台裝置本輪已猜過。';return;}}catch(e){}
+    var id=TARGET+'-'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+    msg.textContent='送出中…';
+    fetch('https://mantledb.sh/v2/'+NS+'/guess/'+id,{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({nick:nick,score:Math.round(score),target:TARGET,ts:Date.now()})})
+    .then(function(r){if(!r.ok)throw 0;return r.json();})
+    .then(function(){try{localStorage.setItem('guess-'+TARGET,'1');}catch(e){}msg.textContent='猜好了，定版後結算。';loadBoard();})
+    .catch(function(){msg.textContent='送出失敗，請稍後再試。';});
+  });
+  loadBoard();
+})();
 </script>
 <div id="visit-counter" style="text-align:center;padding:16px;font-size:14px;opacity:.75">使用人次載入中…</div>
 <script>
