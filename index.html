@@ -1,0 +1,829 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="台股市場情緒溫度計與 ETF 工具箱：12 項公開市場指標整理成 0 到 100 分，加上單檔試算、ETF 比較、定期定額、組合曝險、槓桿耗損與配息目標試算，價格自己填、馬上算。">
+<meta property="og:title" content="台股市場情緒溫度計">
+<meta property="og:description" content="2026/12/18 正式 54 分，中性（原始加權 52 分，隔天早上修正定版）。夜盤與 VIX 回暖，但外資期貨空單創新高，樂觀還沒站穩。">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:,">
+<title>台股市場情緒溫度計・ETF 工具箱</title>
+<style>
+:root{
+  --bg:#f4f6f8; --surface:#ffffff; --surface2:#eef2f6; --ink:#14202e; --muted:#5b6b7c;
+  --line:#d9e1ea; --navy:#10243e; --navy2:#17365e; --accent:#0f766e;
+  --fear:#0f8a5f; --greed:#c2413a; --warn:#b45309; --neutral:#64748b;
+  --track:#e2e8f0; --shadow:0 18px 45px rgba(16,36,62,.14);
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0b1220; --surface:#121d2e; --surface2:#18263c; --ink:#e8eef6; --muted:#9fb0c3;
+    --line:#26364d; --navy:#0d1c31; --navy2:#16345c; --accent:#2dd4bf;
+    --fear:#34d399; --greed:#fb7185; --warn:#fbbf24; --neutral:#94a3b8;
+    --track:#24344c; --shadow:0 18px 45px rgba(0,0,0,.35);
+  }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion: reduce){html{scroll-behavior:auto} *{transition:none!important}}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,-apple-system,sans-serif;
+  line-height:1.65;padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));}
+a{color:var(--accent)}
+.wrap{max-width:1080px;margin:0 auto;padding:20px 16px 56px}
+.hero{background:linear-gradient(150deg,var(--navy),var(--navy2));color:#eef4fb;border-radius:20px;
+  padding:28px 24px 24px;box-shadow:var(--shadow)}
+.eyebrow{font-size:.85rem;letter-spacing:.08em;color:#9fc3e8;margin:0 0 6px}
+.hero h1{font-size:clamp(1.55rem,4.5vw,2.3rem);margin:0 0 8px;line-height:1.25}
+.hero .sub{color:#c7d7ea;margin:0;max-width:44em}
+.score-row{display:flex;flex-wrap:wrap;gap:20px;align-items:center;margin-top:22px}
+.score-big{font-size:clamp(4.2rem,14vw,6.5rem);font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.score-big small{font-size:1.1rem;font-weight:600;color:#9fc3e8}
+.band-chip{display:inline-block;background:#f59e0b;color:#1c1206;font-weight:700;
+  padding:4px 14px;border-radius:999px;font-size:1rem}
+.delta{color:#c7d7ea;margin-top:8px;font-size:.95rem}
+.delta b{color:#7ee2b8}
+.verdict{flex:1 1 300px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);
+  border-radius:14px;padding:16px 18px}
+.verdict p{margin:0;font-size:1.05rem}
+.verdict .note{color:#b9cde4;font-size:.9rem;margin-top:8px}
+.scale{margin-top:24px}
+.scale-bar{position:relative;height:14px;border-radius:7px;overflow:visible;
+  background:linear-gradient(90deg,#0f8a5f 0 20%,#65b98a 20% 40%,#cbd5e1 40% 60%,#e8a09a 60% 80%,#c2413a 80% 100%)}
+.scale-marker{position:absolute;top:-6px;left:54%;transform:translateX(-50%);width:4px;height:26px;
+  background:#fff;border-radius:2px;box-shadow:0 0 0 2px rgba(16,36,62,.55)}
+.scale-labels{display:flex;justify-content:space-between;font-size:.78rem;color:#a9c0da;margin-top:8px;flex-wrap:wrap;gap:4px}
+.meta-row{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:18px;color:#c7d7ea;font-size:.92rem}
+.meta-row b{color:#fff;font-variant-numeric:tabular-nums}
+.menu-bar{position:sticky;top:0;z-index:60;background:var(--surface);
+  border-bottom:1px solid var(--line);box-shadow:0 6px 24px rgba(16,36,62,.10)}
+.menu-inner{max-width:1080px;margin:0 auto;padding:10px 16px;display:flex;align-items:center;gap:12px}
+.menu-btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:9px 16px;
+  border-radius:999px;border:1px solid var(--navy);background:var(--navy);color:#fff;
+  font:inherit;font-weight:700;font-size:.95rem;cursor:pointer;flex:none}
+.menu-btn:hover{background:var(--navy2)}
+.menu-btn:focus-visible,.menu-links a:focus-visible,.menu-group a:focus-visible{
+  outline:2px solid var(--accent);outline-offset:2px}
+.menu-btn svg{width:18px;height:18px;flex:none}
+.menu-title{font-weight:800;white-space:nowrap}
+.menu-links{display:flex;gap:2px;margin-left:auto;flex-wrap:wrap;justify-content:flex-end}
+.menu-links a{display:inline-flex;align-items:center;min-height:40px;padding:7px 11px;border-radius:999px;
+  color:var(--ink);text-decoration:none;font-size:.92rem;font-weight:600}
+.menu-links a:hover{background:var(--surface2)}
+.menu-links a.etf-link{background:rgba(245,158,11,.18)}
+@media (max-width:880px){.menu-links{display:none}}
+@media (max-width:430px){.menu-title{font-size:.92rem}}
+.menu-panel{border-top:1px solid var(--line);background:var(--surface);
+  max-height:calc(100dvh - 65px);overflow-y:auto}
+.menu-panel[hidden]{display:none}
+.menu-panel-inner{max-width:1080px;margin:0 auto;padding:16px;display:grid;
+  grid-template-columns:1fr 1.2fr;gap:8px 28px}
+@media (max-width:680px){.menu-panel-inner{grid-template-columns:1fr}}
+.menu-group h3{margin:4px 0 10px;font-size:.85rem;letter-spacing:.06em;color:var(--muted)}
+.menu-group a{display:flex;align-items:center;justify-content:space-between;gap:12px;
+  min-height:48px;padding:10px 14px;margin-bottom:8px;border-radius:12px;
+  background:var(--surface2);color:var(--ink);text-decoration:none;font-weight:700}
+.menu-group a:hover{outline:1px solid var(--accent)}
+.menu-group a small{color:var(--muted);font-weight:500;font-size:.82rem;text-align:right}
+section,header.hero{scroll-margin-top:80px}
+section{background:var(--surface);border:1px solid var(--line);border-radius:16px;
+  padding:22px;margin-top:18px}
+section h2{font-size:1.25rem;margin:0 0 4px}
+section .lead{color:var(--muted);margin:0 0 16px;font-size:.95rem}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.grid2{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+@media (max-width:760px){.grid3,.grid2{grid-template-columns:1fr}}
+.card{background:var(--surface2);border-radius:12px;padding:16px}
+.card h3{margin:0 0 6px;font-size:1rem}
+.card p{margin:0;color:var(--muted);font-size:.93rem}
+.card .num{font-size:1.5rem;font-weight:800;font-variant-numeric:tabular-nums}
+.attr-row{display:grid;grid-template-columns:9.5em 1fr 4.5em;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line);font-size:.94rem}
+.attr-row:last-child{border-bottom:none}
+.attr-track{position:relative;height:10px;background:var(--track);border-radius:5px}
+.attr-fill{position:absolute;top:0;height:10px;border-radius:5px}
+.attr-val{text-align:right;font-variant-numeric:tabular-nums;font-weight:700}
+.pos{color:var(--greed)} .neg{color:var(--fear)}
+.ind{display:grid;grid-template-columns:1fr auto;gap:4px 14px;padding:14px 0;border-bottom:1px solid var(--line)}
+.ind:last-child{border-bottom:none}
+.ind h3{margin:0;font-size:1rem}
+.ind h3 .w{color:var(--muted);font-weight:500;font-size:.85rem}
+.ind .s{font-size:1.35rem;font-weight:800;font-variant-numeric:tabular-nums;text-align:right}
+.ind .bar{grid-column:1/-1;position:relative;height:8px;background:var(--track);border-radius:4px}
+.ind .bar i{position:absolute;left:0;top:0;height:8px;border-radius:4px;display:block}
+.ind .bar::after{content:"";position:absolute;left:50%;top:-3px;width:2px;height:14px;background:var(--muted);opacity:.55}
+.ind p{grid-column:1/-1;margin:2px 0 0;color:var(--muted);font-size:.92rem}
+.ind .src{grid-column:1/-1;color:var(--muted);font-size:.8rem}
+.danger-card{border:1px solid var(--line);border-radius:12px;padding:16px}
+.danger-card h3{margin:0 0 6px;font-size:1rem;display:flex;justify-content:space-between;gap:10px;align-items:center}
+.pill{font-size:.8rem;font-weight:700;padding:2px 10px;border-radius:999px;white-space:nowrap}
+.pill.safe{background:rgba(15,138,95,.15);color:var(--fear)}
+.pill.hit{background:rgba(194,65,58,.15);color:var(--greed)}
+.danger-card p{margin:4px 0;color:var(--muted);font-size:.93rem}
+.danger-card .head{color:var(--ink);font-weight:600}
+svg.chart{width:100%;height:auto;display:block}
+table{width:100%;border-collapse:collapse;font-size:.94rem}
+th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left}
+td:last-child,th:last-child{text-align:right;font-variant-numeric:tabular-nums}
+details{margin-top:12px}
+summary{cursor:pointer;min-height:36px;display:flex;align-items:center;font-weight:600}
+.calc-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px}
+.calc-form label{display:block;font-size:.9rem;font-weight:600}
+.calc-form label span{display:block;color:var(--muted);font-weight:400;font-size:.8rem;margin-top:2px}
+.calc-form input{width:100%;min-height:44px;margin-top:6px;padding:10px 12px;border:1px solid var(--line);
+  border-radius:10px;background:var(--surface2);color:var(--ink);font:inherit;font-variant-numeric:tabular-nums}
+.calc-form input:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:var(--accent)}
+.calc-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:16px 0 4px}
+.calc-actions button{min-height:40px;padding:8px 18px;border-radius:999px;border:1px solid var(--line);
+  background:var(--surface);color:var(--ink);font:inherit;font-size:.92rem;cursor:pointer}
+.calc-actions button:hover{border-color:var(--accent)}
+.calc-summary{font-size:1.02rem;margin:14px 0 0}
+.calc-results{margin-top:14px}
+.calc-results .card .num{font-size:1.35rem}
+.calc-note{color:var(--muted);font-size:.86rem;margin:14px 0 0}
+.hero-cta{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+.hero-cta a{display:inline-flex;align-items:center;min-height:44px;padding:9px 20px;border-radius:999px;
+  text-decoration:none;font-weight:700;font-size:.98rem}
+.hero-cta a.primary{background:#f59e0b;color:#1c1206}
+.hero-cta a.ghost{border:1px solid rgba(255,255,255,.45);color:#eef4fb}
+.tool-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 18px}
+.tool-tabs button{min-height:44px;padding:9px 16px;border-radius:999px;border:1px solid var(--line);
+  background:var(--surface2);color:var(--ink);font:inherit;font-weight:600;font-size:.95rem;cursor:pointer}
+.tool-tabs button[aria-selected="true"]{background:var(--navy);border-color:var(--navy);color:#fff}
+@media (prefers-color-scheme: dark){.tool-tabs button[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:#06231f}}
+.tool-panel{display:none}
+.tool-panel.active{display:block}
+.tool-panel>h3{font-size:1.08rem;margin:0 0 4px}
+.tool-panel>.tool-lead{color:var(--muted);margin:0 0 16px;font-size:.94rem}
+.tool-sub{font-weight:700;margin:18px 0 8px}
+.tool-warn{background:rgba(180,83,9,.12);border-radius:12px;padding:14px 16px;font-size:.93rem;margin-top:16px}
+.dca-chart{display:flex;align-items:flex-end;gap:3px;height:120px;margin-top:18px}
+.dca-chart i{flex:1;background:var(--accent);border-radius:3px 3px 0 0;min-height:3px;display:block;opacity:.85}
+.dca-axis{display:flex;justify-content:space-between;color:var(--muted);font-size:.8rem;margin-top:6px}
+.cmp-table td,.cmp-table th{word-break:break-word}
+footer{color:var(--muted);font-size:.88rem;margin-top:22px;padding:0 4px}
+.disclaimer{background:var(--surface2);border-radius:12px;padding:16px;font-size:.92rem;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="menu-bar">
+  <div class="menu-inner">
+    <button type="button" class="menu-btn" id="menuBtn" aria-expanded="false" aria-controls="menuPanel">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+      功能選單
+    </button>
+    <span class="menu-title">台股溫度計・ETF 工具</span>
+    <nav class="menu-links" aria-label="主要功能">
+      <a href="#top">今日分數</a>
+      <a href="#indicators">十二項指標</a>
+      <a href="#danger">危險訊號</a>
+      <a href="#trend">近期走勢</a>
+      <a class="etf-link" href="#calc">ETF 工具箱</a>
+      <a href="#method">怎麼判讀</a>
+    </nav>
+  </div>
+  <div class="menu-panel" id="menuPanel" hidden>
+    <div class="menu-panel-inner">
+      <nav class="menu-group" aria-label="溫度計功能">
+        <h3>台股溫度計</h3>
+        <a href="#top">今日分數<small>54 分・中性</small></a>
+        <a href="#why">分數怎麼來的</a>
+        <a href="#indicators">十二項指標</a>
+        <a href="#danger">危險訊號</a>
+        <a href="#trend">近期走勢</a>
+        <a href="#method">怎麼判讀</a>
+      </nav>
+      <nav class="menu-group" aria-label="ETF 工具">
+        <h3>ETF 工具箱（價格自己填、馬上算）</h3>
+        <a href="#calc" data-tool-link="single">單檔試算<small>市值・損益・折溢價・配息</small></a>
+        <a href="#calc" data-tool-link="compare">ETF 比較<small>兩檔放一起看</small></a>
+        <a href="#calc" data-tool-link="dca">定期定額<small>紀律加時間</small></a>
+        <a href="#calc" data-tool-link="portfolio">組合曝險・壓力測試<small>曝險開幾倍</small></a>
+        <a href="#calc" data-tool-link="decay">槓桿耗損<small>指數回原點，正2 回不去</small></a>
+        <a href="#calc" data-tool-link="goal">配息目標<small>月領多少要多少本金</small></a>
+      </nav>
+    </div>
+  </div>
+</div>
+<div class="wrap">
+
+<header class="hero" id="top">
+  <p class="eyebrow">韭留妹的韭菜筆記</p>
+  <h1>台股市場情緒溫度計</h1>
+  <p class="sub">用 12 項公開市場指標，把台股現在是恐慌還是貪婪，整理成一個 0 到 100 分的分數。0 分極度恐慌，100 分極度貪婪。下方還有 ETF 工具箱，價格自己填、馬上試算。</p>
+  <div class="hero-cta"><a class="primary" href="#calc">用 ETF 工具箱</a><a class="ghost" href="#indicators">看十二項指標</a></div>
+  <div class="score-row">
+    <div>
+      <div class="score-big">54<small> / 100</small></div>
+      <span class="band-chip">中性</span>
+      <div class="delta">較前一交易日正式分數（12/17 的 48 分）<b>回升 6 分</b><br>原始加權 52 分・隔天早上修正定版</div>
+    </div>
+    <div class="verdict">
+      <p>情緒維持中性並小幅回暖；但外資期貨空單創新高，樂觀還沒站穩。</p>
+      <p class="note">12/18 加權指數開高走低，漲 170.15 點收 38,437.38 點。外資現貨買超 207.71 億元，台指期淨空單卻增至 104,631 口、創記錄新高，期現不同調。週五夜盤再漲 842 點、VIX 降至 17.39，海外與夜盤情緒回暖。</p>
+    </div>
+  </div>
+  <div class="scale" aria-label="情緒量表：目前 54 分，中性">
+    <div class="scale-bar"><div class="scale-marker"></div></div>
+    <div class="scale-labels"><span>0 極度恐慌</span><span>20 恐慌</span><span>40–60 中性</span><span>80 貪婪</span><span>100 極度貪婪</span></div>
+  </div>
+  <div class="meta-row">
+    <span>資料日期 <b>2026/12/18（隔天早上修正定版）</b></span>
+    <span>加權指數 <b>38,437.38</b></span>
+    <span>指標完整度 <b>12 / 12</b></span>
+    <span>定版時間 <b>12/19 08:35（台北）</b></span>
+  </div>
+</header>
+
+<section id="why">
+  <h2>今天為什麼是 54 分</h2>
+  <p class="lead">和前一交易日正式分數（12/17 的 48 分）相比，每項指標把總分推了多少（正值往貪婪、負值往恐慌）。</p>
+  <div id="attr"></div>
+  <div class="grid3" style="margin-top:16px">
+    <div class="card"><h3>回升的主力</h3><p>外資動向、Put/Call 比、價格動能與 VIX 四項合計約 +14.7 分，是分數從 48 升到 54 的主要原因。</p></div>
+    <div class="card"><h3>最大的拖累</h3><p>0050／00685L 平均折價約 0.69%，追價意願低，單項拉低約 5.6 分。</p></div>
+    <div class="card"><h3>指標背離</h3><p>外資偏恐慌（30 分），散戶與選擇權部位偏樂觀（67、89 分）：有人逆勢搶多、未避險，情緒可能尚未出清。</p></div>
+  </div>
+  <div class="card" style="margin-top:14px">
+    <h3>為什麼從盤後初步 50 分修正為 54 分</h3>
+    <p>公式不變，變的是隔天早上取得的新資料：VIX 改用 12/18 收盤 17.39（原用 12/17 的 20.38），指標 40→56 分；新台幣改用正式收盤 33.105 元、升 1.5 分（原用午盤暫收），42→55 分；PTT 改用 12/19 清晨 3 篇樣本（原為 12/18 的 17 篇），52→54 分；台指期夜盤改用 12/18 夜盤收 39,571 點、漲 842 點（原用前一夜盤），78→74 分。融資餘額也更新為 12/18 的 4,219.6 億元，但融資指標維持 29 分。四項分數變動使原始加權分由約 49.6 升至約 51.6（顯示為 50→52），校準後正式分數由初步 50 分定版為 54 分。資料來源：Cboe、台北外匯經紀公司、PTT Stock 板、期交所夜盤行情與證交所信用交易統計。</p>
+  </div>
+</section>
+
+<section id="indicators">
+  <h2>十二項指標</h2>
+  <p class="lead">每項 0–100 分，依權重加總後校準為總分。分數越低越恐慌、越高越貪婪，中間的灰線是 50 分。</p>
+  <div id="indList"></div>
+</section>
+
+<section id="danger">
+  <h2>危險訊號</h2>
+  <p class="lead">三個歷史上常出現在大跌前的訊號，逐項標示安全、接近或已觸發。</p>
+  <div class="grid3">
+    <div class="danger-card">
+      <h3>融資維持率 <span class="pill safe">安全</span></h3>
+      <p class="head">扣 ETF 後約 147.6%（估算）・整體 160.59%</p>
+      <p>距 130% 觸發門檻還有 17.6 個百分點。維持率離追繳區還有距離，融資部位暫時不是主要賣壓來源。</p>
+    </div>
+    <div class="danger-card">
+      <h3>外資賣壓 <span class="pill hit">已觸發</span></h3>
+      <p class="head">現貨買超 207.7 億元・台指期淨空單 104,631 口</p>
+      <p>淨空單較前一日增加 2,696 口並創記錄新高。機構避險或看空部位還在加碼，反彈容易被壓制；要看空單開始回補，壓力才算緩和。</p>
+    </div>
+    <div class="danger-card">
+      <h3>指數前低 <span class="pill safe">安全</span></h3>
+      <p class="head">收盤 38,437.38 點</p>
+      <p>距 2026/11/23 前低 35,442.41 點還有 2,995 點（上方 8.45%）。指數離前低已有距離，短線探底壓力相對較小。</p>
+    </div>
+  </div>
+</section>
+
+<section id="trend">
+  <h2>近期走勢</h2>
+  <p class="lead">12/14 重新校準後每個交易日的正式分數，均以隔天早上修正版定版。五個交易日內由 20 分的極度恐慌回到 54 分中性。</p>
+  <svg class="chart" viewBox="0 0 640 240" role="img" aria-label="近五個交易日正式分數走勢：12月14日20分、15日19分、16日41分、17日48分、18日54分">
+    <rect x="50" y="20" width="560" height="36" fill="rgba(194,65,58,.10)"/>
+    <rect x="50" y="164" width="560" height="36" fill="rgba(15,138,95,.12)"/>
+    <text x="56" y="36" font-size="12" fill="currentColor" opacity=".6">80 貪婪區</text>
+    <text x="56" y="196" font-size="12" fill="currentColor" opacity=".6">20 恐慌區</text>
+    <line x1="50" y1="110" x2="610" y2="110" stroke="currentColor" opacity=".25" stroke-dasharray="4 4"/>
+    <polyline points="90,164 215,165.8 340,126.2 465,113.6 590,102.8" fill="none" stroke="#0f766e" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+    <g font-size="14" font-weight="700" fill="currentColor" text-anchor="middle">
+      <circle cx="90" cy="164" r="5" fill="#0f8a5f"/><text x="90" y="151">20</text>
+      <circle cx="215" cy="165.8" r="5" fill="#0f8a5f"/><text x="215" y="153">19</text>
+      <circle cx="340" cy="126.2" r="5" fill="#64748b"/><text x="340" y="113">41</text>
+      <circle cx="465" cy="113.6" r="5" fill="#64748b"/><text x="465" y="101">48</text>
+      <circle cx="590" cy="102.8" r="6" fill="#f59e0b"/><text x="590" y="90">54</text>
+    </g>
+    <g font-size="12.5" fill="currentColor" opacity=".65" text-anchor="middle">
+      <text x="90" y="222">12/14</text><text x="215" y="222">12/15</text><text x="340" y="222">12/16</text>
+      <text x="465" y="222">12/17</text><text x="590" y="222">12/18</text>
+    </g>
+  </svg>
+  <div class="grid2" style="margin-top:8px">
+    <div class="card"><h3>跨市場對照（12/18）</h3>
+      <p>美股 CNN Fear &amp; Greed <b>41 分（Fear）</b>；韓股 Amsflow KOSPI 200 <b>40 分（Fear）</b>。台股仍高於美韓，但差距已縮小：海外恐慌降溫，台股相對偏中性。</p></div>
+    <div class="card"><h3>Fed 方向</h3>
+      <p>12/9 升息 1 碼至 4.00–4.25%，點陣圖暗示 2027 年再升約 2 碼，偏鷹。下次決策 2027/1/27，市場定價再升息機率約 82.7%（12/19 讀數）。</p></div>
+  </div>
+</section>
+
+<section id="calc">
+  <h2>ETF 工具箱</h2>
+  <p class="lead">不用登入、不用等報價：把你在券商 App 或證交所查到的價格填進去，馬上算。六個工具都在這裡，先放範例數字，改成你自己的即可；你填的數字只留在這一頁，不會送出去。</p>
+  <div class="tool-tabs" role="tablist" aria-label="ETF 工具選單">
+    <button type="button" role="tab" aria-selected="true" data-tool="single">單檔試算</button>
+    <button type="button" role="tab" aria-selected="false" data-tool="compare">ETF 比較</button>
+    <button type="button" role="tab" aria-selected="false" data-tool="dca">定期定額</button>
+    <button type="button" role="tab" aria-selected="false" data-tool="portfolio">組合曝險・壓力測試</button>
+    <button type="button" role="tab" aria-selected="false" data-tool="decay">槓桿耗損</button>
+    <button type="button" role="tab" aria-selected="false" data-tool="goal">配息目標</button>
+  </div>
+  <div class="tool-panel active" id="panel-single">
+  <h3>單檔試算：市值、損益、折溢價、配息</h3>
+  <p class="tool-lead">把最新價填進「試算價格」，馬上算市值、損益、折溢價和配息。</p>
+  <div class="calc-form">
+    <label for="etfName">ETF 代號／名稱<span>選填，只顯示在結果裡</span>
+      <input id="etfName" type="text" value="範例 ETF" autocomplete="off"></label>
+    <label for="buyPrice">買入價格（元／股）<span>你的平均成本</span>
+      <input id="buyPrice" type="number" inputmode="decimal" min="0" step="any" value="50"></label>
+    <label for="trialPrice">試算價格（元／股）<span>現在價，或你想試算的價格</span>
+      <input id="trialPrice" type="number" inputmode="decimal" min="0" step="any" value="55"></label>
+    <label for="shares">持有股數（股）<span>1 張 = 1,000 股</span>
+      <input id="shares" type="number" inputmode="decimal" min="0" step="any" value="1000"></label>
+    <label for="navPrice">預估淨值（元／股）<span>選填，算折溢價用</span>
+      <input id="navPrice" type="number" inputmode="decimal" min="0" step="any" value="54.8"></label>
+    <label for="dividend">每股配息（元）<span>選填，算配息與殖利率用</span>
+      <input id="dividend" type="number" inputmode="decimal" min="0" step="any" value="1.2"></label>
+  </div>
+  <div class="calc-actions">
+    <button type="button" id="calcClear">清空重填</button>
+    <button type="button" id="calcExample">還原範例</button>
+  </div>
+  <p class="calc-summary" id="calcSummary" aria-live="polite"></p>
+  <div class="grid3 calc-results">
+    <div class="card"><h3>試算市值</h3><div class="num" id="rValue">—</div><p id="rCost"></p></div>
+    <div class="card"><h3>損益（未含費用）</h3><div class="num" id="rPnl">—</div><p id="rReturn"></p></div>
+    <div class="card"><h3>折溢價</h3><div class="num" id="rPremium">—</div><p id="rPremiumNote"></p></div>
+    <div class="card"><h3>配息總額</h3><div class="num" id="rDividend">—</div><p id="rYield"></p></div>
+    <div class="card"><h3>價格每變動 1%</h3><div class="num" id="rSensitivity">—</div><p>市值大約跟著變動的金額</p></div>
+    <div class="card"><h3>回到成本價還差</h3><div class="num" id="rBreakeven">—</div><p id="rBreakevenNote"></p></div>
+  </div>
+  <details>
+    <summary>漲跌情境表（以試算價格為基準）</summary>
+    <table>
+      <tr><th>情境</th><th>價格（元）</th><th>市值</th><th>損益</th></tr>
+      <tbody id="scenarioBody"></tbody>
+    </table>
+  </details>
+  <p class="calc-note">試算未含手續費、證交稅與配息稅負，實際損益以券商對帳單為準。價格由你自行填入，本頁不抓即時報價；填之前請先確認最新價與預估淨值。</p>
+  </div>
+
+  <div class="tool-panel" id="panel-compare">
+  <h3>ETF 比較：兩檔放一起看</h3>
+  <p class="tool-lead">把兩檔的價格、預估淨值、一年配息（每股合計）和內扣費用填進來，比較折溢價、殖利率和持有成本。範例數字不是即時行情，請改成你查到的。</p>
+  <p class="tool-sub">第一檔</p>
+  <div class="calc-form">
+    <label for="cmpAName">名稱／代號<input id="cmpAName" type="text" value="範例 A（市值型）" autocomplete="off"></label>
+    <label for="cmpAPrice">價格（元）<input id="cmpAPrice" type="number" inputmode="decimal" min="0" step="any" value="55"></label>
+    <label for="cmpANav">預估淨值（元）<input id="cmpANav" type="number" inputmode="decimal" min="0" step="any" value="54.8"></label>
+    <label for="cmpADiv">一年配息（元／股）<input id="cmpADiv" type="number" inputmode="decimal" min="0" step="any" value="1.2"></label>
+    <label for="cmpAFee">內扣費用（%／年）<input id="cmpAFee" type="number" inputmode="decimal" min="0" step="any" value="0.43"></label>
+  </div>
+  <p class="tool-sub">第二檔</p>
+  <div class="calc-form">
+    <label for="cmpBName">名稱／代號<input id="cmpBName" type="text" value="範例 B（高股息）" autocomplete="off"></label>
+    <label for="cmpBPrice">價格（元）<input id="cmpBPrice" type="number" inputmode="decimal" min="0" step="any" value="30"></label>
+    <label for="cmpBNav">預估淨值（元）<input id="cmpBNav" type="number" inputmode="decimal" min="0" step="any" value="30.1"></label>
+    <label for="cmpBDiv">一年配息（元／股）<input id="cmpBDiv" type="number" inputmode="decimal" min="0" step="any" value="1.8"></label>
+    <label for="cmpBFee">內扣費用（%／年）<input id="cmpBFee" type="number" inputmode="decimal" min="0" step="any" value="0.65"></label>
+  </div>
+  <p class="calc-summary" id="cmpSummary" aria-live="polite"></p>
+  <table class="cmp-table">
+    <tr><th>項目</th><th id="cmpHeadA">第一檔</th><th id="cmpHeadB">第二檔</th></tr>
+    <tbody id="cmpBody"></tbody>
+  </table>
+  <p class="calc-note">殖利率高不代表總報酬高：配息會從淨值扣掉，除息日價格也會跟著降。折溢價超過約 1% 時，買進前先確認，不要追高買貴。</p>
+  </div>
+
+  <div class="tool-panel" id="panel-dca">
+  <h3>定期定額試算：紀律加時間</h3>
+  <p class="tool-lead">純假設試算。年化報酬是假設值（含息還原口徑），不是保證；重點是看投入紀律與時間的力量。</p>
+  <div class="calc-form">
+    <label for="dcaInitial">期初投入（元）<input id="dcaInitial" type="number" inputmode="decimal" min="0" step="any" value="100000"></label>
+    <label for="dcaMonthly">每月投入（元）<input id="dcaMonthly" type="number" inputmode="decimal" min="0" step="any" value="10000"></label>
+    <label for="dcaYears">年數<span>1 到 50 年</span><input id="dcaYears" type="number" inputmode="decimal" min="1" max="50" step="1" value="10"></label>
+    <label for="dcaReturn">假設年化報酬（%）<span>可填負數看悲觀情境</span><input id="dcaReturn" type="number" inputmode="decimal" step="any" value="6"></label>
+  </div>
+  <p class="calc-summary" id="dcaSummary" aria-live="polite"></p>
+  <div class="grid3 calc-results">
+    <div class="card"><h3>總投入本金</h3><div class="num" id="dcaInvested">—</div><p>期初加每月投入</p></div>
+    <div class="card"><h3>期末金額（假設）</h3><div class="num" id="dcaFinal">—</div><p id="dcaGainNote"></p></div>
+    <div class="card"><h3>複利貢獻</h3><div class="num" id="dcaGain">—</div><p>期末金額減總投入</p></div>
+  </div>
+  <div class="dca-chart" id="dcaChart" aria-hidden="true"></div>
+  <div class="dca-axis"><span>第 1 年</span><span id="dcaAxisEnd"></span></div>
+  <p class="calc-note">每月月底投入、按月複利，未含手續費與稅。若標的是槓桿 ETF，每日重置與波動耗損會讓長期結果偏離這個假設。</p>
+  </div>
+
+  <div class="tool-panel" id="panel-portfolio">
+  <h3>組合曝險・壓力測試</h3>
+  <p class="tool-lead">填你的配置比例，看實際股票曝險開了幾倍、大盤大跌時組合約跌多少。正2 以 2 倍曝險計。四個比例加起來要是 100%。</p>
+  <div class="calc-form">
+    <label for="pfTotal">組合總金額（元）<input id="pfTotal" type="number" inputmode="decimal" min="0" step="any" value="1000000"></label>
+    <label for="pfCore">市值型 ETF（%）<span>如 0050 這類 1 倍曝險</span><input id="pfCore" type="number" inputmode="decimal" min="0" step="any" value="50"></label>
+    <label for="pfLev">正2 槓桿 ETF（%）<span>以 2 倍曝險計</span><input id="pfLev" type="number" inputmode="decimal" min="0" step="any" value="25"></label>
+    <label for="pfBond">債券 ETF（%）<input id="pfBond" type="number" inputmode="decimal" min="0" step="any" value="15"></label>
+    <label for="pfCash">現金（%）<input id="pfCash" type="number" inputmode="decimal" min="0" step="any" value="10"></label>
+    <label for="pfTsmc">底層最大成分股權重（%）<span>假設值，自己查了再填</span><input id="pfTsmc" type="number" inputmode="decimal" min="0" step="any" value="30"></label>
+    <label for="pfDrop">壓力情境：大盤跌幅（%）<input id="pfDrop" type="number" inputmode="decimal" min="0" step="any" value="20"></label>
+    <label for="pfBondDrop">同情境債券跌幅（%）<span>假設值</span><input id="pfBondDrop" type="number" inputmode="decimal" min="0" step="any" value="5"></label>
+  </div>
+  <p class="calc-summary" id="pfSummary" aria-live="polite"></p>
+  <div class="grid3 calc-results">
+    <div class="card"><h3>股票總曝險</h3><div class="num" id="pfExposure">—</div><p id="pfExposureNote"></p></div>
+    <div class="card"><h3>最大成分股穿透曝險</h3><div class="num" id="pfTsmcOut">—</div><p id="pfTsmcNote"></p></div>
+    <div class="card"><h3>壓力情境組合變化</h3><div class="num" id="pfStress">—</div><p id="pfStressNote"></p></div>
+  </div>
+  <div class="tool-warn"><strong>先想好最壞情況。</strong>曝險超過 100% 代表用了槓桿，跌的時候放大同樣倍數；槓桿 ETF 每日重置、長期有波動耗損，實際跌幅可能比試算更差。千萬不要借貸與融資，穩穩賺就好，尤其是正5（融資買正2）更不能碰。</div>
+  </div>
+
+  <div class="tool-panel" id="panel-decay">
+  <h3>槓桿耗損：指數回原點，正2 回不去</h3>
+  <p class="tool-lead">假設指數先漲、再跌回原點，來回震盪幾次。指數沒變，正2 卻被每日重置磨掉一截——震盪越大、次數越多，磨掉越多。</p>
+  <div class="calc-form">
+    <label for="decaySwing">每次先漲幅度（%）<span>之後跌回原點</span><input id="decaySwing" type="number" inputmode="decimal" min="0" step="any" value="10"></label>
+    <label for="decayPairs">來回震盪次數<input id="decayPairs" type="number" inputmode="decimal" min="1" step="1" value="5"></label>
+  </div>
+  <p class="calc-summary" id="decaySummary" aria-live="polite"></p>
+  <div class="grid3 calc-results">
+    <div class="card"><h3>指數（起點 100）</h3><div class="num" id="decayIndex">—</div><p>每回都回到原點</p></div>
+    <div class="card"><h3>正2（起點 100）</h3><div class="num" id="decayLev">—</div><p id="decayLevNote"></p></div>
+    <div class="card"><h3>被耗損磨掉</h3><div class="num" id="decayLoss">—</div><p>還沒算內扣費用與追蹤差距</p></div>
+  </div>
+  <p class="calc-note">這是簡化模型：正2 每天漲跌約為指數 2 倍。趨勢明確往上時正2 跑得快；盤整震盪時，耗損就是持有成本。</p>
+  </div>
+
+  <div class="tool-panel" id="panel-goal">
+  <h3>配息目標：想月領多少，要準備多少</h3>
+  <p class="tool-lead">填目標月領金額、ETF 價格和一年每股配息合計，反推需要多少股、多少本金。配息不是保證，金額和頻率都會變。</p>
+  <div class="calc-form">
+    <label for="goalMonthly">目標月領（元）<input id="goalMonthly" type="number" inputmode="decimal" min="0" step="any" value="20000"></label>
+    <label for="goalPrice">ETF 價格（元／股）<input id="goalPrice" type="number" inputmode="decimal" min="0" step="any" value="30"></label>
+    <label for="goalDiv">一年配息（元／股）<span>過去一年合計，自己查</span><input id="goalDiv" type="number" inputmode="decimal" min="0" step="any" value="1.8"></label>
+  </div>
+  <p class="calc-summary" id="goalSummary" aria-live="polite"></p>
+  <div class="grid3 calc-results">
+    <div class="card"><h3>需要本金約</h3><div class="num" id="goalCapital">—</div><p id="goalYieldNote"></p></div>
+    <div class="card"><h3>需要股數約</h3><div class="num" id="goalShares">—</div><p id="goalLotsNote"></p></div>
+    <div class="card"><h3>一年配息約</h3><div class="num" id="goalAnnual">—</div><p>未含二代健保補充保費與稅</p></div>
+  </div>
+  <p class="calc-note">配息來自基金淨值，不是額外賺的：除息日價格會扣掉配息金額。只看殖利率、不看總報酬，容易買到越配越薄的標的。</p>
+  </div>
+
+</section>
+
+<section id="method">
+  <h2>怎麼判讀</h2>
+  <p class="lead">這個分數回答的是「市場現在有多恐慌或貪婪」，不是預測漲跌，也不是買賣訊號。</p>
+  <div class="grid3">
+    <div class="card"><div class="num" style="color:var(--fear)">0–20</div><h3>極度恐慌</h3><p>賣壓與避險需求極高。歷史上常出現在跌深區，但不代表不會再跌。</p></div>
+    <div class="card"><div class="num" style="color:var(--neutral)">41–60</div><h3>中性</h3><p>多空拉鋸，沒有一面倒的情緒。看指標背離與危險訊號，比看總分更有用。</p></div>
+    <div class="card"><div class="num" style="color:var(--greed)">81–100</div><h3>極度貪婪</h3><p>追價與未避險部位極高。順風時漲得快，逆風時回檔也常又快又深。</p></div>
+  </div>
+  <details>
+    <summary>方法與權重</summary>
+    <table>
+      <tr><th>指標</th><th>權重</th></tr>
+      <tr><td>外資動向</td><td>15%</td></tr>
+      <tr><td>選擇權 Put/Call 比</td><td>13%</td></tr>
+      <tr><td>PTT 股板情緒、散戶多空比、VIX 恐慌指數</td><td>各 10%</td></tr>
+      <tr><td>融資槓桿</td><td>8%</td></tr>
+      <tr><td>價格動能</td><td>9%</td></tr>
+      <tr><td>台指期夜盤、漲跌家數比</td><td>各 6%</td></tr>
+      <tr><td>技術面 RSI／乖離率</td><td>5%</td></tr>
+      <tr><td>新台幣匯率、0050／00685L 折溢價</td><td>各 4%</td></tr>
+    </table>
+    <p style="color:var(--muted);font-size:.93rem">資料來源以證交所、期交所、Cboe 等公開數據為主，PTT 股板情緒為抽樣統計。查不到的指標會明說、不編造。盤後分數為初步版，隔天早上依新公布或更新的資料修正定版，正式分數以修正版為準；每次修正都會寫明變動的指標、資料來源與原因。週一分數同樣在週二早上定版後才對答案。本頁為 2026/12/18 隔天早上修正定版快照。2026/12/14 起採用重新校準的量尺，之前的分數與現在不可直接比較。</p>
+  </details>
+  <div class="disclaimer" style="margin-top:16px">
+    <strong>免責聲明</strong>：本頁內容為市場情緒資訊整理與教育用途，不構成投資建議、招攬或買賣訊號，也不保證任何報酬。指標分數含估算與抽樣成分，可能與實際感受不同；投資前請自行查證原始資料並評估風險。
+  </div>
+</section>
+
+<footer>
+  <p>台股市場情緒溫度計・韭留妹的韭菜筆記。資料日期 2026/12/18，隔天早上修正定版；來源：證交所、期交所、Cboe、PTT 股板抽樣。ETF 工具箱為教育試算，數字由使用者自行填入。</p>
+</footer>
+
+</div>
+<script>
+var ATTR=[
+ ["外資動向",4.2],["選擇權 Put/Call 比",4.1],["價格動能",3.2],["VIX 恐慌指數",3.2],
+ ["散戶多空比",1.6],["新台幣匯率",1.0],["技術面 RSI／乖離率",0.2],["融資槓桿",0],
+ ["台指期夜盤",-0.5],["漲跌家數比",-2.6],["PTT 股板情緒",-2.8],["0050/00685L 折溢價",-5.6]
+];
+var attrHtml="";
+ATTR.forEach(function(r){
+  var v=r[1], w=Math.min(Math.abs(v)/5.6*50,50);
+  var left=v>=0?50:50-w;
+  var color=v>=0?"var(--greed)":"var(--fear)";
+  attrHtml+='<div class="attr-row"><span>'+r[0]+'</span>'
+    +'<span class="attr-track"><span class="attr-fill" style="left:'+left+'%;width:'+w+'%;background:'+color+'"></span></span>'
+    +'<span class="attr-val '+(v>=0?"pos":"neg")+'">'+(v>0?"+":"")+v.toFixed(1)+'</span></div>';
+});
+document.getElementById("attr").innerHTML=attrHtml;
+
+var IND=[
+ ["價格動能","9%",39,"週漲 4.41%，但距 2026/10/06 高點 49,968.92 點仍回檔 23.08%。短線反彈、長線仍在深回檔區。","證交所"],
+ ["技術面 RSI／乖離率","5%",29,"RSI(14) 45.2；指數低於季線 11.19%、低於半年線 13.09%，中期趨勢尚未修復。","證交所加權指數日收盤自算"],
+ ["融資槓桿","8%",29,"12/18 上市融資餘額 4,219.6 億元、減少 25.6 億元；維持率最新為 12/17 推估，整體 160.59%，扣 ETF 後約 147.6%（估算）。","證交所信用交易統計（推估維持率）"],
+ ["外資動向","15%",30,"現貨買超 207.71 億元、近 5 日累計買超 271.35 億元，但台指期淨空單增至 104,631 口，期現不同調。","證交所三大法人；期交所三大法人未平倉"],
+ ["PTT 股板情緒","10%",54,"12/19 清晨抽樣 3 篇，恐慌／貪婪關鍵字皆 0 次；樣本不足，多空拉鋸、略偏樂觀。","PTT Stock 板抽樣"],
+ ["VIX 恐慌指數","10%",56,"12/18 收 17.39，單日跌 14.67%，自 20.38 回落至 20 以下，海外恐慌降溫。","Cboe"],
+ ["台指期夜盤","6%",74,"12/18 夜盤至 12/19 清晨收 39,571 點，漲 842 點，跌深反彈延續。","期交所夜盤行情"],
+ ["散戶多空比","10%",67,"微台散戶多空比 +29.49%、小台 +23.09%，兩者皆偏多，散戶逆勢搶多。","期交所三大法人未平倉反推"],
+ ["選擇權 Put/Call 比","13%",89,"未平倉比 38.01%（週選擇權結算日，含到期清倉效應）、成交量比 89.17%；買權多、防跌保險偏少。","期交所臺指選擇權 Put/Call Ratio"],
+ ["漲跌家數比","6%",62,"上漲 613 家、下跌 416 家、平盤 84 家，上漲占比 59.6%。","證交所統計"],
+ ["新台幣匯率","4%",55,"12/18 正式收 33.105 元，升 1.5 分（約 0.05%）。","台北外匯經紀公司（中央社）"],
+ ["0050/00685L 折溢價","4%",6,"0050 折價 0.21%、00685L 折價 1.16%，平均折價約 0.69%，追價意願低。","證交所 MIS 預估淨值"]
+];
+function barColor(s){return s<35?"var(--fear)":(s>65?"var(--greed)":"var(--neutral)");}
+var indHtml="";
+IND.forEach(function(r){
+  indHtml+='<div class="ind"><h3>'+r[0]+' <span class="w">權重 '+r[1]+'</span></h3>'
+    +'<div class="s" style="color:'+barColor(r[2])+'">'+r[2]+'</div>'
+    +'<div class="bar"><i style="width:'+r[2]+'%;background:'+barColor(r[2])+'"></i></div>'
+    +'<p>'+r[3]+'</p><span class="src">來源：'+r[4]+'</span></div>';
+});
+document.getElementById("indList").innerHTML=indHtml;
+
+var CALC_IDS=["etfName","buyPrice","trialPrice","shares","navPrice","dividend"];
+var CALC_EXAMPLE={etfName:"範例 ETF",buyPrice:"50",trialPrice:"55",shares:"1000",navPrice:"54.8",dividend:"1.2"};
+function calcNum(id){
+  var v=parseFloat(document.getElementById(id).value);
+  return (isFinite(v)&&v>0)?v:null;
+}
+function fmtMoney(v){
+  if(v===null)return "—";
+  var sign=v<0?"-":"";
+  return sign+"NT$"+Math.abs(Math.round(v)).toLocaleString("zh-TW");
+}
+function fmtSignedMoney(v){
+  if(v===null)return "—";
+  return (v>0?"+":(v<0?"-":""))+"NT$"+Math.abs(Math.round(v)).toLocaleString("zh-TW");
+}
+function fmtPct(v){
+  if(v===null)return "—";
+  return (v>0?"+":(v<0?"-":""))+Math.abs(v).toFixed(2)+"%";
+}
+function fmtPrice(v){
+  return v.toLocaleString("zh-TW",{minimumFractionDigits:2,maximumFractionDigits:2});
+}
+function setResult(id,text,value){
+  var el=document.getElementById(id);
+  el.textContent=text;
+  el.className="num"+(value===null||value===0?"":(value>0?" pos":" neg"));
+}
+function runCalc(){
+  var name=document.getElementById("etfName").value.trim();
+  var buy=calcNum("buyPrice"), trial=calcNum("trialPrice"), shares=calcNum("shares");
+  var nav=calcNum("navPrice"), div=calcNum("dividend");
+  var summary=document.getElementById("calcSummary");
+  var cost=(buy!==null&&shares!==null)?buy*shares:null;
+  var value=(trial!==null&&shares!==null)?trial*shares:null;
+  var pnl=(value!==null&&cost!==null)?value-cost:null;
+  var ret=(pnl!==null&&cost>0)?pnl/cost*100:null;
+
+  if(trial===null||shares===null){
+    summary.textContent="填入試算價格和持有股數，就會即時算出市值與損益。";
+  }else{
+    summary.textContent=(name?name+"：":"")+"以試算價 "+fmtPrice(trial)+" 元計，"
+      +shares.toLocaleString("zh-TW")+" 股市值 "+fmtMoney(value)
+      +(pnl!==null?"，較成本 "+(pnl>=0?"獲利 ":"虧損 ")+fmtMoney(Math.abs(pnl))+"（"+fmtPct(ret)+"）。":"。");
+  }
+  setResult("rValue",fmtMoney(value),null);
+  document.getElementById("rCost").textContent=cost!==null?"成本 "+fmtMoney(cost):"填入買入價格可看成本";
+  setResult("rPnl",fmtSignedMoney(pnl),pnl);
+  document.getElementById("rReturn").textContent=ret!==null?"報酬率 "+fmtPct(ret):"填入買入價格可看報酬率";
+
+  var premium=(trial!==null&&nav!==null)?(trial-nav)/nav*100:null;
+  setResult("rPremium",premium!==null?fmtPct(premium):"—",premium);
+  document.getElementById("rPremiumNote").textContent=premium===null
+    ?"填入預估淨值可算折溢價"
+    :(premium>0?"溢價：市價高於淨值，買貴了約 "+Math.abs(premium).toFixed(2)+"%"
+      :(premium<0?"折價：市價低於淨值，便宜約 "+Math.abs(premium).toFixed(2)+"%":"市價與淨值相同"));
+
+  var divTotal=(div!==null&&shares!==null)?div*shares:null;
+  setResult("rDividend",fmtMoney(divTotal),null);
+  document.getElementById("rYield").textContent=(div!==null&&trial!==null)
+    ?"以試算價計，殖利率 "+(div/trial*100).toFixed(2)+"%"
+    :"填入每股配息可看殖利率";
+
+  setResult("rSensitivity",value!==null?"±"+fmtMoney(value*0.01):"—",null);
+
+  var gap=(buy!==null&&trial!==null)?(buy-trial)/trial*100:null;
+  if(gap===null){
+    setResult("rBreakeven","—",null);
+    document.getElementById("rBreakevenNote").textContent="填入買入價格可看";
+  }else if(gap<=0){
+    setResult("rBreakeven","已在成本之上",1);
+    document.getElementById("rBreakevenNote").textContent="試算價高於成本 "+fmtPct(-gap);
+  }else{
+    setResult("rBreakeven","還要漲 "+gap.toFixed(2)+"%",-1);
+    document.getElementById("rBreakevenNote").textContent="從試算價回到成本價 "+fmtPrice(buy)+" 元";
+  }
+
+  var rows="";
+  if(trial!==null&&shares!==null){
+    [-10,-5,0,5,10].forEach(function(p){
+      var price=trial*(1+p/100), v=price*shares;
+      var pl=cost!==null?v-cost:null;
+      rows+="<tr><td>"+(p===0?"試算價格":fmtPct(p))+"</td><td>"+fmtPrice(price)+"</td><td>"
+        +fmtMoney(v)+"</td><td class=\""+(pl===null||pl===0?"":(pl>0?"pos":"neg"))+"\">"
+        +fmtSignedMoney(pl)+"</td></tr>";
+    });
+  }else{
+    rows="<tr><td colspan=\"4\">填入試算價格和持有股數後顯示。</td></tr>";
+  }
+  document.getElementById("scenarioBody").innerHTML=rows;
+}
+CALC_IDS.forEach(function(id){
+  document.getElementById(id).addEventListener("input",runCalc);
+});
+document.getElementById("calcClear").addEventListener("click",function(){
+  CALC_IDS.forEach(function(id){document.getElementById(id).value="";});
+  runCalc();
+  document.getElementById("trialPrice").focus();
+});
+document.getElementById("calcExample").addEventListener("click",function(){
+  CALC_IDS.forEach(function(id){document.getElementById(id).value=CALC_EXAMPLE[id];});
+  runCalc();
+});
+runCalc();
+
+/* 功能選單：開合、點選後收起、Esc 關閉 */
+var menuBtn=document.getElementById("menuBtn");
+var menuPanel=document.getElementById("menuPanel");
+function setMenu(open){
+  menuPanel.hidden=!open;
+  menuBtn.setAttribute("aria-expanded",open?"true":"false");
+}
+menuBtn.addEventListener("click",function(){setMenu(menuPanel.hidden);});
+menuPanel.querySelectorAll("a").forEach(function(a){
+  a.addEventListener("click",function(){setMenu(false);});
+});
+document.addEventListener("click",function(e){
+  if(!menuPanel.hidden&&!e.target.closest(".menu-bar"))setMenu(false);
+});
+document.addEventListener("keydown",function(e){
+  if(e.key==="Escape"&&!menuPanel.hidden){setMenu(false);menuBtn.focus();}
+});
+
+/* ETF 工具箱：分頁切換（選單點工具也會切到該工具） */
+var toolTabs=document.querySelectorAll(".tool-tabs button");
+function activateTool(name){
+  toolTabs.forEach(function(b){
+    b.setAttribute("aria-selected",b.getAttribute("data-tool")===name?"true":"false");
+  });
+  document.querySelectorAll(".tool-panel").forEach(function(p){p.classList.remove("active");});
+  var panel=document.getElementById("panel-"+name);
+  if(panel)panel.classList.add("active");
+}
+toolTabs.forEach(function(btn){
+  btn.addEventListener("click",function(){activateTool(btn.getAttribute("data-tool"));});
+});
+document.querySelectorAll("[data-tool-link]").forEach(function(a){
+  a.addEventListener("click",function(){activateTool(a.getAttribute("data-tool-link"));});
+});
+function bindCalc(ids,fn){ids.forEach(function(id){document.getElementById(id).addEventListener("input",fn);});fn();}
+function numOrZero(id){var v=parseFloat(document.getElementById(id).value);return isFinite(v)?v:0;}
+
+/* ETF 比較 */
+function cmpData(prefix){
+  var price=calcNum(prefix+"Price"),nav=calcNum(prefix+"Nav");
+  var div=numOrZero(prefix+"Div"),fee=numOrZero(prefix+"Fee");
+  return {
+    name:document.getElementById(prefix+"Name").value.trim(),
+    premium:(price!==null&&nav!==null)?(price-nav)/nav*100:null,
+    yieldPct:price!==null?div/price*100:null,
+    sharesPer100k:price!==null?100000/price:null,
+    divPer100k:price!==null?100000/price*div:null,
+    feePer100k:100000*fee/100
+  };
+}
+function runCompare(){
+  var a=cmpData("cmpA"),b=cmpData("cmpB");
+  document.getElementById("cmpHeadA").textContent=a.name||"第一檔";
+  document.getElementById("cmpHeadB").textContent=b.name||"第二檔";
+  function row(label,va,vb){return "<tr><td>"+label+"</td><td>"+va+"</td><td>"+vb+"</td></tr>";}
+  function prem(v){return v===null?"填價格與淨值":fmtPct(v)+(v>0?"（溢價）":(v<0?"（折價）":""));}
+  document.getElementById("cmpBody").innerHTML=
+    row("折溢價",prem(a.premium),prem(b.premium))
+    +row("配息殖利率",a.yieldPct===null?"—":a.yieldPct.toFixed(2)+"%",b.yieldPct===null?"—":b.yieldPct.toFixed(2)+"%")
+    +row("每 10 萬元可買股數",a.sharesPer100k===null?"—":Math.floor(a.sharesPer100k).toLocaleString("zh-TW")+" 股",b.sharesPer100k===null?"—":Math.floor(b.sharesPer100k).toLocaleString("zh-TW")+" 股")
+    +row("每 10 萬元一年配息約",fmtMoney(a.divPer100k),fmtMoney(b.divPer100k))
+    +row("每 10 萬元一年內扣費用約",fmtMoney(a.feePer100k),fmtMoney(b.feePer100k));
+  var notes=[];
+  if(a.premium!==null&&b.premium!==null&&a.premium!==b.premium)
+    notes.push((a.premium<b.premium?(a.name||"第一檔"):(b.name||"第二檔"))+"折溢價較低，買進價格相對淨值較不吃虧");
+  if(a.yieldPct!==null&&b.yieldPct!==null&&a.yieldPct!==b.yieldPct)
+    notes.push((a.yieldPct>b.yieldPct?(a.name||"第一檔"):(b.name||"第二檔"))+"殖利率較高，但要一起看總報酬");
+  document.getElementById("cmpSummary").textContent=notes.length?notes.join("；")+"。":"填入兩檔數字即可比較。";
+}
+bindCalc(["cmpAName","cmpAPrice","cmpANav","cmpADiv","cmpAFee","cmpBName","cmpBPrice","cmpBNav","cmpBDiv","cmpBFee"],runCompare);
+
+/* 定期定額 */
+function runDca(){
+  var initial=numOrZero("dcaInitial"),monthly=numOrZero("dcaMonthly");
+  var years=Math.min(50,Math.max(1,Math.round(numOrZero("dcaYears")||1)));
+  var annual=numOrZero("dcaReturn")/100;
+  var r=Math.pow(1+annual,1/12)-1,n=years*12;
+  var invested=initial+monthly*n;
+  var finalAmt=r===0?invested:initial*Math.pow(1+r,n)+monthly*(Math.pow(1+r,n)-1)/r;
+  var gain=finalAmt-invested;
+  setResult("dcaInvested",fmtMoney(invested),null);
+  setResult("dcaFinal",fmtMoney(finalAmt),null);
+  setResult("dcaGain",fmtSignedMoney(gain),gain);
+  document.getElementById("dcaGainNote").textContent=invested>0?"較總投入 "+fmtPct(gain/invested*100):"";
+  document.getElementById("dcaSummary").textContent="每月投入 "+fmtMoney(monthly)+"、連續 "+years+" 年，假設年化報酬 "+(annual*100).toFixed(1)+"%，期末約 "+fmtMoney(finalAmt)+"。";
+  var bars="",max=0,vals=[];
+  for(var y=1;y<=years;y++){
+    var m=y*12;
+    var v=r===0?initial+monthly*m:initial*Math.pow(1+r,m)+monthly*(Math.pow(1+r,m)-1)/r;
+    vals.push(v);if(v>max)max=v;
+  }
+  vals.forEach(function(v){bars+='<i style="height:'+(max>0?Math.max(3,v/max*100):3)+'%"></i>';});
+  document.getElementById("dcaChart").innerHTML=bars;
+  document.getElementById("dcaAxisEnd").textContent="第 "+years+" 年";
+}
+bindCalc(["dcaInitial","dcaMonthly","dcaYears","dcaReturn"],runDca);
+
+/* 組合曝險・壓力測試 */
+function runPortfolio(){
+  var total=numOrZero("pfTotal"),core=numOrZero("pfCore"),lev=numOrZero("pfLev");
+  var bond=numOrZero("pfBond"),cash=numOrZero("pfCash");
+  var weight=numOrZero("pfTsmc"),drop=numOrZero("pfDrop"),bondDrop=numOrZero("pfBondDrop");
+  var sum=core+lev+bond+cash;
+  var exposure=core+2*lev;
+  var tsmc=exposure*weight/100;
+  var levLoss=Math.min(lev,lev*2*drop/100);
+  var lossPct=core*drop/100+levLoss+bond*bondDrop/100;
+  setResult("pfExposure",exposure.toFixed(0)+"%",exposure>100?-1:1);
+  document.getElementById("pfExposureNote").textContent=exposure>100
+    ?"超過 100%，用了槓桿：大盤跌 10%，股票部位約跌 "+(exposure/10).toFixed(1)+"%"
+    :"在 100% 以內，大盤跌 10%，股票部位約跌 "+(exposure/10).toFixed(1)+"%";
+  setResult("pfTsmcOut",tsmc.toFixed(1)+"%",null);
+  document.getElementById("pfTsmcNote").textContent="以投入本金計，約 "+fmtMoney(total*tsmc/100)+" 的曝險押在同一家公司";
+  setResult("pfStress","-"+lossPct.toFixed(1)+"%",-1);
+  document.getElementById("pfStressNote").textContent="大盤跌 "+drop+"% 情境，組合約少 "+fmtMoney(total*lossPct/100)+"，剩 "+fmtMoney(total*(1-lossPct/100));
+  document.getElementById("pfSummary").textContent=Math.abs(sum-100)>0.01
+    ?"注意：四個比例合計 "+sum.toFixed(1)+"%，不是 100%，先調整再看結果。"
+    :"配置合計 100%，股票總曝險 "+exposure.toFixed(0)+"%。";
+}
+bindCalc(["pfTotal","pfCore","pfLev","pfBond","pfCash","pfTsmc","pfDrop","pfBondDrop"],runPortfolio);
+
+/* 槓桿耗損 */
+function runDecay(){
+  var swing=numOrZero("decaySwing")/100;
+  var pairs=Math.max(1,Math.round(numOrZero("decayPairs")||1));
+  var down=swing/(1+swing);
+  var levFactor=(1+2*swing)*(1-2*down);
+  var levEnd=100*Math.pow(Math.max(0,levFactor),pairs);
+  setResult("decayIndex","100.0",null);
+  setResult("decayLev",levEnd.toFixed(1),levEnd<100?-1:1);
+  document.getElementById("decayLevNote").textContent="每回先漲 "+(swing*100).toFixed(1)+"%、再跌 "+(down*100).toFixed(2)+"% 回原點";
+  setResult("decayLoss","-"+(100-levEnd).toFixed(1)+"%",-1);
+  document.getElementById("decaySummary").textContent="指數來回震盪 "+pairs+" 次回到原點，正2 從 100 變成約 "+levEnd.toFixed(1)+"，耗損約 "+(100-levEnd).toFixed(1)+"%。";
+}
+bindCalc(["decaySwing","decayPairs"],runDecay);
+
+/* 配息目標 */
+function runGoal(){
+  var monthly=numOrZero("goalMonthly"),price=calcNum("goalPrice"),div=numOrZero("goalDiv");
+  if(price===null||div<=0||monthly<=0){
+    document.getElementById("goalSummary").textContent="填入目標月領、價格和一年配息，即可反推需要的本金。";
+    setResult("goalCapital","—",null);setResult("goalShares","—",null);setResult("goalAnnual","—",null);
+    document.getElementById("goalYieldNote").textContent="";
+    document.getElementById("goalLotsNote").textContent="";
+    return;
+  }
+  var shares=monthly*12/div,capital=shares*price;
+  setResult("goalCapital",fmtMoney(capital),null);
+  document.getElementById("goalYieldNote").textContent="以目前價格計，殖利率 "+(div/price*100).toFixed(2)+"%";
+  setResult("goalShares",Math.ceil(shares).toLocaleString("zh-TW")+" 股",null);
+  document.getElementById("goalLotsNote").textContent="約 "+(shares/1000).toFixed(1)+" 張（1 張 = 1,000 股）";
+  setResult("goalAnnual",fmtMoney(monthly*12),null);
+  document.getElementById("goalSummary").textContent="想月領約 "+fmtMoney(monthly)+"，以每股一年配息 "+div+" 元估算，需要本金約 "+fmtMoney(capital)+"。";
+}
+bindCalc(["goalMonthly","goalPrice","goalDiv"],runGoal);
+
+</script>
+<div id="visit-counter" style="text-align:center;padding:16px;font-size:14px;opacity:.75">使用人次載入中…</div>
+<script>
+(function(){
+  var NS='jiuliumei-thermometer-7f3a';
+  function hit(key,cb){
+    fetch('https://abacus.jasoncameron.dev/hit/'+NS+'/'+key).then(function(r){return r.json()}).then(function(d){if(cb)cb(d.value)}).catch(function(){});
+  }
+  function once(key,cb){
+    try{
+      if(sessionStorage.getItem('cnt-'+key)){fetch('https://abacus.jasoncameron.dev/get/'+NS+'/'+key).then(function(r){return r.json()}).then(function(d){if(cb)cb(d.value)}).catch(function(){});return;}
+      sessionStorage.setItem('cnt-'+key,'1');
+    }catch(e){}
+    hit(key,cb);
+  }
+  once('pageview',function(v){
+    var el=document.getElementById('visit-counter');
+    if(el&&v)el.textContent='累計使用人次：'+Number(v).toLocaleString('zh-TW');
+  });
+  document.querySelectorAll('[data-tool]').forEach(function(btn){
+    btn.addEventListener('click',function(){once('tool-'+btn.getAttribute('data-tool'));});
+  });
+  document.querySelectorAll('[data-tool-link]').forEach(function(a){
+    a.addEventListener('click',function(){once('tool-'+a.getAttribute('data-tool-link'));});
+  });
+})();
+</script>
+</body>
+</html>
