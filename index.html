@@ -170,7 +170,7 @@ footer{color:var(--muted);font-size:.88rem;margin-top:22px;padding:0 4px}
 .up{color:#c0392b}.down{color:#0f8a5f}
 .board-form{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:12px 0}
 .board-form label{display:flex;flex-direction:column;gap:4px;font-weight:700}
-.board-form input{min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:inherit}
+.board-form input,.board-form select{min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:inherit}
 .board-form button{min-height:44px;padding:9px 18px;border-radius:999px;border:0;background:var(--navy,#123);color:#fff;font-weight:700;cursor:pointer}
 .board-table{width:100%;border-collapse:collapse}
 .board-table td,.board-table th{padding:8px;border-bottom:1px solid var(--line);text-align:left}
@@ -187,7 +187,7 @@ footer{color:var(--muted);font-size:.88rem;margin-top:22px;padding:0 4px}
     <nav class="menu-links" aria-label="主要功能">
       <a href="#top">今日分數</a>
       <a href="#live">即時數據</a>
-      <a href="#board">猜分排行榜</a>
+      <a href="#board">猜漲跌排行榜</a>
       <a href="#indicators">十二項指標</a>
       <a href="#danger">危險訊號</a>
       <a href="#trend">近期走勢</a>
@@ -201,7 +201,7 @@ footer{color:var(--muted);font-size:.88rem;margin-top:22px;padding:0 4px}
         <h3>台股溫度計</h3>
         <a href="#top">今日分數<small>54 分・中性</small></a>
         <a href="#live">即時數據<small>盤中大盤・估計分數</small></a>
-        <a href="#board">猜分排行榜<small>猜下一交易日正式分數</small></a>
+        <a href="#board">猜漲跌排行榜<small>猜下一交易日大盤漲跌</small></a>
         <a href="#why">分數怎麼來的</a>
         <a href="#indicators">十二項指標</a>
         <a href="#danger">危險訊號</a>
@@ -262,19 +262,25 @@ footer{color:var(--muted);font-size:.88rem;margin-top:22px;padding:0 4px}
 </section>
 
 <section id="board">
-  <h2>猜分挑戰・排行榜</h2>
-  <p class="lead">猜下一個交易日的正式分數（0–100）。只存暱稱與猜分，不存個資；資料放在公開的免註冊儲存服務，任何人看得到，暱稱不要填真名。結算以隔天早上修正定版的正式分數為準，排行榜依平均誤差小到大排。</p>
+  <h2>猜大盤漲跌・排行榜</h2>
+  <p class="lead">猜下一個交易日加權指數收盤是漲還是跌，再選漲跌幅區間。只存暱稱與你的選擇，不存個資；資料放在公開的免註冊儲存服務，任何人看得到，暱稱不要填真名。結算以該交易日加權指數實際收盤漲跌幅為準，排行榜依猜對方向的勝率排名，區間也猜中另外計次。</p>
   <form class="board-form" id="boardForm">
     <label>暱稱<input id="boardNick" maxlength="12" required autocomplete="off" placeholder="例如：小韭菜"></label>
-    <label>猜分（0–100）<input id="boardGuess" type="number" min="0" max="100" step="1" required></label>
-    <button type="submit">送出猜分</button>
+    <label>猜大盤<select id="boardGuess" required>
+      <option value="up_big">大漲（漲幅超過 1%）</option>
+      <option value="up_small">小漲（漲幅 0–1%）</option>
+      <option value="down_small">小跌（跌幅 0–1%）</option>
+      <option value="down_big">大跌（跌幅超過 1%）</option>
+    </select></label>
+    <button type="submit">送出猜測</button>
     <span id="boardMsg" role="status"></span>
   </form>
   <p id="boardTarget"></p>
-  <h3>本輪猜分</h3>
+  <h3>本輪猜測</h3>
   <div id="boardCurrent">載入中…</div>
   <h3>排行榜（已結算）</h3>
   <div id="boardRank">載入中…</div>
+  <p class="note">娛樂免責聲明：猜漲跌只是互動遊戲，不是投資建議、不報明牌、不保證獲利；大家的猜測不代表韭留妹或本站立場，投資請自行判斷風險。</p>
 </section>
 
 <section id="why">
@@ -879,36 +885,42 @@ bindCalc(["goalMonthly","goalPrice","goalDiv"],runGoal);
     if(now.getDay()>=1&&now.getDay()<=5&&mins>=540&&mins<=810)loadLive();
   },60000);
 
-  /* 排行榜：MantleDB 公開命名空間，只存暱稱+猜分+目標日 */
+  /* 排行榜：MantleDB 公開命名空間，只存暱稱+漲跌選擇+目標日 */
   var NS='jiuliumei-thermo-board-7f3a';
-  var OFFICIAL={'2026-12-14':20,'2026-12-15':19,'2026-12-16':41,'2026-12-17':48,'2026-12-18':54};
+  /* 官方結果表：每日更新分數時一併填入該交易日加權指數收盤漲跌幅（%），排行榜才會結算 */
+  var OFFICIAL_RESULT={'2026-12-14':0.58,'2026-12-15':-2.50,'2026-12-16':2.12,'2026-12-17':3.80,'2026-12-18':0.44};
+  var BUCKETS={up_big:'大漲（>1%）',up_small:'小漲（0–1%）',down_small:'小跌（0–1%）',down_big:'大跌（>1%）'};
+  function bucketOf(pct){return pct>1?'up_big':pct>=0?'up_small':pct>=-1?'down_small':'down_big';}
   function nextTradingDay(){
     var d=new Date(new Date().toLocaleString('en-US',{timeZone:'Asia/Taipei'}));
     do{d.setDate(d.getDate()+1);}while(d.getDay()===0||d.getDay()===6);
     return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
   }
   var TARGET=nextTradingDay();
-  document.getElementById('boardTarget').textContent='本輪目標日：'+TARGET+'（下一個交易日，假日以正式分數公布為準）';
+  document.getElementById('boardTarget').textContent='本輪目標日：'+TARGET+'（下一個交易日，假日以實際交易日結算為準）';
   function esc(t){var e=document.createElement('span');e.textContent=t;return e.innerHTML;}
   function render(entries){
     var rows=Object.keys(entries).map(function(k){return entries[k];})
-      .filter(function(e){return e&&typeof e.nick==='string'&&isFinite(e.score)&&e.score>=0&&e.score<=100;});
+      .filter(function(e){return e&&e.type==='market'&&typeof e.nick==='string'&&BUCKETS[e.bucket];});
     var cur=rows.filter(function(e){return e.target===TARGET;}).sort(function(a,b){return a.ts-b.ts;});
     document.getElementById('boardCurrent').innerHTML=cur.length?
-      '<table class="board-table"><tr><th>#</th><th>暱稱</th><th>猜分</th></tr>'+
-      cur.map(function(e,i){return '<tr><td>'+(i+1)+'</td><td>'+esc(e.nick.slice(0,12))+'</td><td>'+Math.round(e.score)+'</td></tr>';}).join('')+'</table>'
+      '<table class="board-table"><tr><th>#</th><th>暱稱</th><th>猜大盤</th></tr>'+
+      cur.map(function(e,i){return '<tr><td>'+(i+1)+'</td><td>'+esc(e.nick.slice(0,12))+'</td><td>'+BUCKETS[e.bucket]+'</td></tr>';}).join('')+'</table>'
       :'還沒有人猜，你來第一個。';
     var agg={};
     rows.forEach(function(e){
-      if(OFFICIAL[e.target]==null)return;
-      var a=agg[e.nick]=agg[e.nick]||{nick:e.nick,n:0,err:0,best:999};
-      var err=Math.abs(e.score-OFFICIAL[e.target]);a.n++;a.err+=err;a.best=Math.min(a.best,err);
+      var pct=OFFICIAL_RESULT[e.target];if(pct==null)return;
+      var a=agg[e.nick]=agg[e.nick]||{nick:e.nick,n:0,wins:0,exact:0};
+      a.n++;
+      if((e.bucket.indexOf('up')===0)===(pct>=0))a.wins++;
+      if(e.bucket===bucketOf(pct))a.exact++;
     });
-    var rank=Object.keys(agg).map(function(k){return agg[k];}).sort(function(a,b){return a.err/a.n-b.err/b.n;});
+    var rank=Object.keys(agg).map(function(k){return agg[k];})
+      .sort(function(a,b){return (b.wins/b.n)-(a.wins/a.n)||b.wins-a.wins||b.exact-a.exact;});
     document.getElementById('boardRank').innerHTML=rank.length?
-      '<table class="board-table"><tr><th>名次</th><th>暱稱</th><th>場次</th><th>平均誤差</th><th>最佳誤差</th></tr>'+
-      rank.map(function(a,i){return '<tr><td>'+(i+1)+'</td><td>'+esc(a.nick.slice(0,12))+'</td><td>'+a.n+'</td><td>'+(a.err/a.n).toFixed(1)+'</td><td>'+a.best+'</td></tr>';}).join('')+'</table>'
-      :'尚無已結算紀錄，本輪定版後開始排名。';
+      '<table class="board-table"><tr><th>名次</th><th>暱稱</th><th>場次</th><th>猜對方向</th><th>勝率</th><th>區間猜中</th></tr>'+
+      rank.map(function(a,i){return '<tr><td>'+(i+1)+'</td><td>'+esc(a.nick.slice(0,12))+'</td><td>'+a.n+'</td><td>'+a.wins+'</td><td>'+Math.round(a.wins/a.n*100)+'%</td><td>'+a.exact+'</td></tr>';}).join('')+'</table>'
+      :'尚無已結算紀錄，本輪收盤結算後開始排名。';
   }
   function loadBoard(){
     fetch('https://mantledb.sh/v2/export/'+NS).then(function(r){return r.json();})
@@ -918,16 +930,16 @@ bindCalc(["goalMonthly","goalPrice","goalDiv"],runGoal);
   document.getElementById('boardForm').addEventListener('submit',function(ev){
     ev.preventDefault();
     var nick=document.getElementById('boardNick').value.trim().slice(0,12);
-    var score=Number(document.getElementById('boardGuess').value);
+    var bucket=document.getElementById('boardGuess').value;
     var msg=document.getElementById('boardMsg');
-    if(!nick||!isFinite(score)||score<0||score>100){msg.textContent='暱稱和 0–100 猜分都要填。';return;}
-    try{if(localStorage.getItem('guess-'+TARGET)){msg.textContent='這台裝置本輪已猜過。';return;}}catch(e){}
+    if(!nick||!BUCKETS[bucket]){msg.textContent='暱稱和漲跌選擇都要填。';return;}
+    try{if(localStorage.getItem('market-guess-'+TARGET)){msg.textContent='這台裝置本輪已猜過。';return;}}catch(e){}
     var id=TARGET+'-'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
     msg.textContent='送出中…';
-    fetch('https://mantledb.sh/v2/'+NS+'/guess/'+id,{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({nick:nick,score:Math.round(score),target:TARGET,ts:Date.now()})})
+    fetch('https://mantledb.sh/v2/'+NS+'/market/'+id,{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({type:'market',nick:nick,bucket:bucket,target:TARGET,ts:Date.now()})})
     .then(function(r){if(!r.ok)throw 0;return r.json();})
-    .then(function(){try{localStorage.setItem('guess-'+TARGET,'1');}catch(e){}msg.textContent='猜好了，定版後結算。';loadBoard();})
+    .then(function(){try{localStorage.setItem('market-guess-'+TARGET,'1');}catch(e){}msg.textContent='猜好了，收盤後結算。';loadBoard();})
     .catch(function(){msg.textContent='送出失敗，請稍後再試。';});
   });
   loadBoard();
